@@ -2,39 +2,43 @@ package main
 
 import (
 	"fmt"
-	"io"
 	"log/slog"
 	"net"
 	"strconv"
-	"sync"
 	"time"
+
+	"github.com/hashicorp/yamux"
 )
 
 const RETRY_DURATION = time.Second * 3
 
 func connectToTarget() {
-
 	for {
-		localService := dialLocalService()
-		if localService == nil {
-			slog.Error("could not connect to the target, retrying")
+		remoteConn, err := net.DialTimeout("tcp", net.JoinHostPort(remoteAddress, strconv.Itoa(remotePort)), time.Minute*5)
+		if err != nil {
+			slog.Error("could not connect to remote server, retrying", "err", err)
 			time.Sleep(RETRY_DURATION)
 			continue
 		}
-
-		remoteServer := dialRemoteServer()
-		if remoteServer == nil {
-			slog.Error("could not connect to the remote server, retrying")
+		session, err := yamux.Server(remoteConn, nil)
+		if err != nil {
+			slog.Error("failed to create yamux session", "err", err)
+			remoteConn.Close()
 			time.Sleep(RETRY_DURATION)
 			continue
-
 		}
+		fmt.Printf("Connected to server %s\n", remoteConn.RemoteAddr())
 
-		fmt.Printf("Connection is established with %s\n", remoteServer.RemoteAddr())
-		transferData(localService, remoteServer)
-
-		localService.Close()
-		remoteServer.Close()
+		for {
+			stream, err := session.Accept()
+			if err != nil {
+				slog.Error("yamux session closed, reconnecting", "err", err)
+				break
+			}
+			go handleStream(stream)
+		}
+		session.Close()
+		remoteConn.Close()
 	}
 }
 
@@ -56,20 +60,13 @@ func dialRemoteServer() net.Conn {
 	return remoteServer
 }
 
-func handleCopy(dst, src net.Conn) {
-	var wg sync.WaitGroup
-	wg.Add(2)
-	go func() {
-		defer wg.Done()
-		io.Copy(src, dst)
-
-		_ = src.(*net.TCPConn).CloseWrite()
-	}()
-	go func() {
-		defer wg.Done()
-		io.Copy(dst, src)
-		_ = dst.(*net.TCPConn).CloseWrite()
-	}()
-
-	wg.Wait()
+func handleStream(stream net.Conn) {
+	defer stream.Close()
+	target, err := net.DialTimeout("tcp", net.JoinHostPort(targetAddress, strconv.Itoa(targetPort)), time.Minute*5)
+	if err != nil {
+		slog.Error("could not connect to target", "err", err)
+		return
+	}
+	defer target.Close()
+	transferData(stream, target)
 }

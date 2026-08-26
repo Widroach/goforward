@@ -1,8 +1,8 @@
 package main
 
 import (
+	"fmt"
 	"io"
-	"log/slog"
 	"net"
 	"sync"
 )
@@ -10,24 +10,19 @@ import (
 func transferData(dst, src net.Conn) {
 	var wg sync.WaitGroup
 	wg.Add(2)
-
 	go func() {
 		defer wg.Done()
-		io.Copy(src, dst)
-		if err := src.(*net.TCPConn).CloseWrite(); err != nil {
-			slog.Error("error closing the write operation", "err", err)
-			return
-		}
+		bytes, _ := io.Copy(src, dst)
+		fmt.Printf("Transferring %d bytes to remote\n", bytes)
+		src.Close()
 	}()
-
 	go func() {
 		defer wg.Done()
-		io.Copy(dst, src)
-		if err := dst.(*net.TCPConn).CloseWrite(); err != nil {
-			slog.Error("error closing the write operation", "err", err)
-			return
-		}
+		bytes, _ := io.Copy(dst, src)
+		fmt.Printf("Received %d bytes from remote\n", bytes)
+		dst.Close()
 	}()
-
 	wg.Wait()
+	dst.Close()
+	src.Close()
 }

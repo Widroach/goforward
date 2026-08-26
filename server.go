@@ -6,6 +6,8 @@ import (
 	"net"
 	"os"
 	"strconv"
+
+	"github.com/hashicorp/yamux"
 )
 
 func startListener() {
@@ -35,16 +37,31 @@ func startListener() {
 }
 
 func handleRemoteClient(remoteClient net.Conn, localListener net.Listener) {
-	localClient, err := localListener.Accept()
+	session, err := yamux.Client(remoteClient, nil)
 	if err != nil {
-		slog.Error("error establishing connection with local client", "err", err)
+		slog.Error("failed to create yamux session", "err", err)
 		remoteClient.Close()
 		return
 	}
-	fmt.Printf("Bridging %s <-> %s\n", remoteClient.RemoteAddr(), localClient.RemoteAddr())
-	defer localClient.Close()
-	defer remoteClient.Close()
+	defer session.Close()
 
-	transferData(localClient, remoteClient)
+	for {
+		localClient, err := localListener.Accept()
+		if err != nil {
+			slog.Error("error accepting local client", "err", err)
+			continue
+		}
 
+		go func(lc net.Conn) {
+			defer lc.Close()
+
+			stream, err := session.Open()
+			if err != nil {
+				slog.Error("failed to open yamux stream", "err", err)
+				return
+			}
+			defer stream.Close()
+			transferData(lc, stream)
+		}(localClient)
+	}
 }
