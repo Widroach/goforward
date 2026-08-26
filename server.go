@@ -6,28 +6,42 @@ import (
 	"log/slog"
 	"net"
 	"os"
+	"strconv"
 )
 
 func startListener() {
-	listener, err := net.Listen("tcp", fmt.Sprintf("%s:%d", localAddress, localPort))
+	localListener, err := net.Listen("tcp", net.JoinHostPort("0.0.0.0", "9999"))
 	if err != nil {
-		slog.Error("error starting the listener", "err", err, "address", fmt.Sprintf("%s%d", localAddress, localPort))
+		slog.Error("error starting the local listener", "err", err)
 		os.Exit(1)
 	}
-	fmt.Printf("Listening incoming connection on %s:%d\n", localAddress, localPort)
-	remoteClient, err := listener.Accept()
+	fmt.Printf("Forwarded service will be available on \"0.0.0.0:9999\"\n")
+
+	remoteListener, err := net.Listen("tcp", net.JoinHostPort(localAddress, strconv.Itoa(localPort)))
 	if err != nil {
-		slog.Error("error establishing connection with the client", "err", err, "client_address", remoteClient.RemoteAddr())
+		slog.Error("error starting the remote listener", "err", err)
+		os.Exit(1)
+	}
+	fmt.Printf("Waiting for incoming remote client connection on: %s\n", net.JoinHostPort(localAddress, strconv.Itoa(localPort)))
+
+	for {
+		remoteClient, err := remoteListener.Accept()
+		if err != nil {
+			slog.Error("error establishing connection with remote client", "err", err)
+			os.Exit(1)
+		}
+		fmt.Printf("Connection is established with %s\n", remoteClient.RemoteAddr())
+		go handleRemoteClient(remoteClient, localListener)
+	}
+}
+
+func handleRemoteClient(remoteClient net.Conn, localListener net.Listener) {
+	localClient, err := localListener.Accept()
+	if err != nil {
+		slog.Error("error establishing connection with remote client", "err", err)
 		os.Exit(1)
 	}
 	defer remoteClient.Close()
-	fmt.Printf("Client connected: %s\n", remoteClient.RemoteAddr())
-
-	localClient, err := listener.Accept()
-	if err != nil {
-		slog.Error("error establishing connection with the client", "err", err, "client_address", remoteClient.RemoteAddr())
-		os.Exit(1)
-	}
 	defer localClient.Close()
 
 	go io.Copy(localClient, remoteClient)
