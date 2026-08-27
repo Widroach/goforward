@@ -20,13 +20,15 @@ func connectToTarget() {
 			time.Sleep(RETRY_DURATION)
 			continue
 		}
+		defer remoteConn.Close()
+
 		session, err := yamux.Server(remoteConn, nil)
 		if err != nil {
 			slog.Error("failed to create yamux session", "err", err)
-			remoteConn.Close()
 			time.Sleep(RETRY_DURATION)
 			continue
 		}
+		defer session.Close()
 		fmt.Printf("Connected to server %s\n", remoteConn.RemoteAddr())
 
 		for {
@@ -37,27 +39,7 @@ func connectToTarget() {
 			}
 			go handleStream(stream)
 		}
-		session.Close()
-		remoteConn.Close()
 	}
-}
-
-func dialLocalService() net.Conn {
-	localService, err := net.DialTimeout("tcp", net.JoinHostPort(targetAddress, strconv.Itoa(targetPort)), time.Minute*5)
-	if err != nil {
-		slog.Debug("could not connect to the target", "err", err)
-		return nil
-	}
-	return localService
-}
-
-func dialRemoteServer() net.Conn {
-	remoteServer, err := net.DialTimeout("tcp", net.JoinHostPort(remoteAddress, strconv.Itoa(remotePort)), time.Minute*5)
-	if err != nil {
-		slog.Debug("could not connect to the remote server", "err", err)
-		return nil
-	}
-	return remoteServer
 }
 
 func handleStream(stream net.Conn) {
