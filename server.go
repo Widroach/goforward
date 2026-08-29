@@ -11,7 +11,7 @@ import (
 )
 
 func startListener() {
-	localListener, err := net.Listen("tcp", net.JoinHostPort("0.0.0.0", "9999"))
+	localListener, err := net.Listen("tcp", net.JoinHostPort("0.0.0.0", strconv.Itoa(remotePort)))
 	if err != nil {
 		slog.Error("error starting the local listener", "err", err)
 		os.Exit(1)
