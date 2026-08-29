@@ -80,3 +80,7 @@ goforward <server|client> [flags]
 
 > The client forwards `127.0.0.1:<target port>`; the server makes it reachable at
 > `<server-ip>:9999`.
+
+## Contributing
+
+Feel free to fork/clone or submit pull requests.
