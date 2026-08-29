@@ -61,7 +61,7 @@ func handleRemoteClient(remoteClient net.Conn, localListener net.Listener) {
 				return
 			}
 			defer stream.Close()
-			transferData(lc, stream)
+			transferData(stream, lc)
 		}(localClient)
 	}
 }

@@ -22,7 +22,7 @@ func transferData(dst, src net.Conn) {
 			slog.Error("error transferring data", "err", err)
 			return
 		}
-		fmt.Printf("Transferring %d bytes to %s\n", bytes, src.RemoteAddr()) // FIXME
+		fmt.Printf("Received %d bytes from %s\n", bytes, dst.RemoteAddr())
 		if err := closeWrite(src); err != nil {
 			slog.Error("failed to close the stream", "err", err)
 		}
@@ -34,7 +34,7 @@ func transferData(dst, src net.Conn) {
 			slog.Error("error transferring data", "err", err)
 			return
 		}
-		fmt.Printf("Received %d bytes from %s\n", bytes, dst.RemoteAddr()) // FIXME
+		fmt.Printf("Transferred %d bytes to %s\n", bytes, dst.RemoteAddr())
 		if err := closeWrite(dst); err != nil {
 			slog.Error("failed to close the stream", "err", err)
 		}

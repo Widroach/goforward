@@ -14,7 +14,7 @@ const RETRY_DURATION = time.Second * 3
 
 func connectToTarget() {
 	for {
-		remoteConn, err := net.DialTimeout("tcp", net.JoinHostPort(remoteAddress, strconv.Itoa(remotePort)), time.Minute*5)
+		remoteConn, err := net.DialTimeout("tcp", net.JoinHostPort(remoteAddress, strconv.Itoa(remotePort)), time.Second*5)
 		if err != nil {
 			slog.Error("could not connect to remote server, retrying", "err", err)
 			time.Sleep(RETRY_DURATION)
