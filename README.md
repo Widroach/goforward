@@ -29,6 +29,29 @@ git clone https://github.com/widroach/goforward.git
 cd goforward
 go build -o goforward .
 ```
+## Quick Start
+
+Start the server on the public host (listens for clients on `:1338`, exposes the
+tunnel on `:9999`):
+
+```bash
+goforward server -p 1338 -t 9999
+```
+
+On the private machine, forward the local web server on `127.0.0.1:80` to that server:
+
+```bash
+goforward client -i 203.0.113.10 -p 1338 -t 80
+```
+
+Now anyone reaching `203.0.113.10:9999` is tunneled through to `127.0.0.1:80` on the
+client machine.
+
+Forward a different local service, e.g. an SSH daemon on port 22:
+
+```bash
+goforward client -i 203.0.113.10 -p 1338 -t 22
+```
 
 ## Usage
 
@@ -57,27 +80,3 @@ goforward <server|client> [flags]
 
 > The client forwards `127.0.0.1:<target port>`; the server makes it reachable at
 > `<server-ip>:9999`.
-
-## Examples
-
-Start the server on the public host (listens for clients on `:1338`, exposes the
-tunnel on `:9999`):
-
-```bash
-goforward server -p 1338 -t 9999
-```
-
-On the private machine, forward the local web server on `127.0.0.1:80` to that server:
-
-```bash
-goforward client -i 203.0.113.10 -p 1338 -t 80
-```
-
-Now anyone reaching `203.0.113.10:9999` is tunneled through to `127.0.0.1:80` on the
-client machine.
-
-Forward a different local service, e.g. an SSH daemon on port 22:
-
-```bash
-goforward client -i 203.0.113.10 -p 1338 -t 22
-```
